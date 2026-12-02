@@ -86,7 +86,10 @@ export function enemyDefeat(state: GameState): GameState {
 
     if (progress >= quest.count) {
       questComplete = true;
-      newProgress.completedQuests = [...newProgress.completedQuests, quest.id];
+      // 同一クエストの二重完了を防止
+      if (!newProgress.completedQuests.includes(quest.id)) {
+        newProgress.completedQuests = [...newProgress.completedQuests, quest.id];
+      }
       newProgress.activeQuest = null;
       newPlayer.exp += quest.reward.exp;
       newPlayer.gold += quest.reward.gold;
