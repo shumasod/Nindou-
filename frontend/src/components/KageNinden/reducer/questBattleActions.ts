@@ -171,13 +171,13 @@ export function handlePlayerItem(state: GameState, itemId: string): GameState {
 
   switch (item.type) {
     case "heal": {
-      const newHp = Math.min(s.player.maxHp, s.player.hp + (item.value ?? 40));
+      const newHp = Math.min(s.player.maxHp, s.player.hp + Math.max(0, item.value ?? 40));
       s = { ...s, player: { ...s.player, hp: newHp } };
       s = addLog(s, `${item.name}を使用！ HPが${item.value}回復した。`);
       break;
     }
     case "chakra": {
-      const newCk = Math.min(s.player.maxChakra, s.player.chakra + (item.value ?? 25));
+      const newCk = Math.min(s.player.maxChakra, s.player.chakra + Math.max(0, item.value ?? 25));
       s = { ...s, player: { ...s.player, chakra: newCk } };
       s = addLog(s, `${item.name}を使用！ チャクラが${item.value}回復した。`);
       break;
