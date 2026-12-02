@@ -71,7 +71,8 @@ export function enemyDefeat(state: GameState): GameState {
   const newPlayer = {
     ...state.player,
     exp: state.player.exp + enemy.exp,
-    gold: state.player.gold + enemy.gold,
+    // ゴールドの整数オーバーフローを防止
+    gold: Math.min(999999, state.player.gold + enemy.gold),
   };
 
   const killCount = newBattle.killCount + 1;
