@@ -43,7 +43,7 @@ export function checkLevelUp(state: GameState): GameState {
     p.statPoints += 3;
     p.maxHp = Math.floor(p.maxHp * 1.1 + 10);
     p.hp = p.maxHp;
-    p.maxChakra = Math.floor(p.maxChakra * 1.05 + 5);
+    p.maxChakra = Math.min(999, Math.floor(p.maxChakra * 1.05 + 5));
     p.chakra = p.maxChakra;
     leveledUp = true;
 
