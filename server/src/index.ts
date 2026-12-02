@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import Database from "better-sqlite3";
 import Redis from "ioredis";
@@ -46,6 +47,22 @@ if (IS_PROD && TRUST_PROXY_HOPS === 0) {
 }
 
 // ===== Middleware =====
+// Security response headers. nginx sets these for browser traffic, but the
+// API is also reachable without passing through it — the Next.js SSR layer
+// calls the server directly (frontend SG -> server SG:3001), and any future
+// direct exposure would ship no headers at all. Setting them at the origin
+// means they do not depend on a proxy being in the path.
+// CSP is omitted: this service only ever returns JSON, and nginx already
+// sends a page-appropriate policy for HTML.
+app.use(helmet({
+  contentSecurityPolicy: false,
+  // HSTS is terminated at the edge (CloudFront/ALB); emitting it from a
+  // plain-HTTP origin hop would be ignored at best.
+  hsts: false,
+  crossOriginResourcePolicy: { policy: "same-site" },
+  referrerPolicy: { policy: "no-referrer" },
+}));
+
 app.use(cors({
   origin: ALLOWED_ORIGIN,
   methods: ["GET", "POST", "DELETE"],
