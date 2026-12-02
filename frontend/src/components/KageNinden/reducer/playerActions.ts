@@ -46,12 +46,14 @@ export function handleAllocateStat(
   stat: keyof GameState["player"]["stats"]
 ): GameState {
   if (state.player.statPoints <= 0) return state;
+  // 各ステータスの個別上限99を超えないよう制限（ポイント消費も防止）
+  if (state.player.stats[stat] >= 99) return state;
   return {
     ...state,
     player: {
       ...state.player,
       statPoints: state.player.statPoints - 1,
-      stats: { ...state.player.stats, [stat]: Math.min(99, state.player.stats[stat] + 1) },
+      stats: { ...state.player.stats, [stat]: state.player.stats[stat] + 1 },
     },
   };
 }
