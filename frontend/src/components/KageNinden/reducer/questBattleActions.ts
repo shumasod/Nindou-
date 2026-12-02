@@ -89,11 +89,12 @@ export function handlePlayerSkill(state: GameState, skillId: string): GameState 
 
   switch (skill.type) {
     case "damage": {
+      const mult = Math.max(0.1, skill.multiplier ?? 1);
       const { damage, isCritical } = calcDamageWithSpeed(
         s.player.stats.attack,
         s.battle.enemy!.defense,
         s.player.stats.speed,
-        skill.multiplier ?? 1
+        mult
       );
       s = applyEnemyDamage(s, damage);
       s = addLog(s, `${skill.name}！ ${damage}ダメージ！${isCritical ? " 【CRITICAL!!】" : ""}`);
