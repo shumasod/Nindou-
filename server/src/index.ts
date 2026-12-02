@@ -327,6 +327,15 @@ async function start(): Promise<void> {
   process.on("SIGINT",  () => shutdown("SIGINT"));
 }
 
-start();
+// Bind the port only when this file is run as a program.
+// start() used to be called unconditionally at module scope, so merely
+// importing the module bound :3001. That made the server untestable beyond a
+// single Jest suite — a second suite importing `app` died with EADDRINUSE —
+// and any tool that imported it (a script, a type check harness, a future
+// worker) silently took the port and installed signal handlers.
+if (require.main === module) {
+  void start();
+}
 
+export { start };
 export default app;
