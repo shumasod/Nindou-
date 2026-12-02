@@ -136,7 +136,8 @@ export function handlePlayerSkill(state: GameState, skillId: string): GameState 
     }
     case "stun": {
       const eff = skill.effect as { stun: number };
-      const stunStatus: StatusEffect = { id: "stun", name: "スタン", turns: eff.stun };
+      const stunTurns = Math.max(1, eff.stun);
+      const stunStatus: StatusEffect = { id: "stun", name: "スタン", turns: stunTurns };
       s = { ...s, battle: { ...s.battle, enemyStatus: [...s.battle.enemyStatus, stunStatus] } };
       s = addLog(s, `${skill.name}！ 敵を${eff.stun}ターン行動不能にした！`);
       break;
