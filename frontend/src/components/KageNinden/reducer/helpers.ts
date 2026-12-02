@@ -167,7 +167,7 @@ export function finalizeEnemyTurn(state: GameState): GameState {
       ...state.battle,
       playerStatus: newPlayerStatus,
       enemyStatus: newEnemyStatus,
-      turn: state.battle.turn + 1,
+      turn: Math.min(9999, state.battle.turn + 1),
       phase: "player",
       playerDodgeChance: newPlayerStatus.some((e) => e.id === "shadow_clone")
         ? state.battle.playerDodgeChance
