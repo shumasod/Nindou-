@@ -219,7 +219,9 @@ resource "aws_ecs_service" "server" {
   cluster                = aws_ecs_cluster.main.id
   task_definition        = aws_ecs_task_definition.server.arn
   desired_count          = 1
-  enable_execute_command = true
+  # ECS Exec opens an interactive shell inside a running task. Off unless
+  # explicitly enabled for a debugging session — see var.enable_ecs_exec.
+  enable_execute_command = var.enable_ecs_exec
 
   # SQLite requires single writer; use DAEMON or keep desired_count=1
   deployment_minimum_healthy_percent = 0
@@ -255,7 +257,9 @@ resource "aws_ecs_service" "frontend" {
   cluster                = aws_ecs_cluster.main.id
   task_definition        = aws_ecs_task_definition.frontend.arn
   desired_count          = 2
-  enable_execute_command = true
+  # ECS Exec opens an interactive shell inside a running task. Off unless
+  # explicitly enabled for a debugging session — see var.enable_ecs_exec.
+  enable_execute_command = var.enable_ecs_exec
 
   deployment_minimum_healthy_percent = 50
   deployment_maximum_percent         = 200
@@ -290,7 +294,9 @@ resource "aws_ecs_service" "nginx" {
   cluster                = aws_ecs_cluster.main.id
   task_definition        = aws_ecs_task_definition.nginx.arn
   desired_count          = 2
-  enable_execute_command = true
+  # ECS Exec opens an interactive shell inside a running task. Off unless
+  # explicitly enabled for a debugging session — see var.enable_ecs_exec.
+  enable_execute_command = var.enable_ecs_exec
 
   deployment_minimum_healthy_percent = 50
   deployment_maximum_percent         = 200

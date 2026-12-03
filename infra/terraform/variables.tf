@@ -208,3 +208,15 @@ variable "flow_log_retention_days" {
   type        = number
   default     = 30
 }
+
+variable "enable_ecs_exec" {
+  description = <<-DESC
+    Allow `aws ecs execute-command` to open an interactive shell inside running
+    tasks. Off by default: it is a debugging facility, and leaving it on gives
+    anyone with ecs:ExecuteCommand a shell next to the SQLite database and the
+    Redis credentials. Turn it on deliberately, for as long as the
+    investigation needs.
+  DESC
+  type        = bool
+  default     = false
+}
