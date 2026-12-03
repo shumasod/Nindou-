@@ -177,3 +177,10 @@ variable "waf_rate_limit" {
   type        = number
   default     = 2000
 }
+
+# ---- Observability ----
+variable "flow_log_retention_days" {
+  description = "CloudWatch retention for VPC flow logs (0 = never expire)"
+  type        = number
+  default     = 30
+}
