@@ -335,6 +335,20 @@ async function start(): Promise<void> {
 
   process.on("SIGTERM", () => shutdown("SIGTERM"));
   process.on("SIGINT",  () => shutdown("SIGINT"));
+
+  // An unhandled rejection terminates the process on Node >= 15 with no
+  // chance to close the SQLite handle, which can leave the WAL mid-write.
+  // Log the reason (so the crash is diagnosable rather than a silent task
+  // replacement) and shut down through the same path as a signal.
+  process.on("unhandledRejection", (reason) => {
+    console.error("[fatal] unhandled promise rejection:", reason);
+    shutdown("unhandledRejection");
+  });
+
+  process.on("uncaughtException", (err) => {
+    console.error("[fatal] uncaught exception:", err);
+    shutdown("uncaughtException");
+  });
 }
 
 // Bind the port only when this file is run as a program.
