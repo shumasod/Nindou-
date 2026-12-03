@@ -45,9 +45,15 @@ resource "aws_ecs_task_definition" "server" {
     environment = [
       { name = "NODE_ENV",        value = "production" },
       { name = "PORT",            value = "3001" },
-      { name = "REDIS_URL",       value = "rediss://${aws_elasticache_replication_group.redis.primary_endpoint_address}:6379" },
       { name = "ALLOWED_ORIGIN",  value = var.allowed_origin != "" ? var.allowed_origin : "https://${aws_cloudfront_distribution.main.domain_name}" },
       { name = "DB_DIR",          value = "/data/db" },
+    ]
+
+    # REDIS_URL carries the Redis AUTH token, so it is injected from Secrets
+    # Manager rather than listed above: values in `environment` are returned
+    # verbatim by ecs:DescribeTaskDefinition to anyone holding that permission.
+    secrets = [
+      { name = "REDIS_URL", valueFrom = aws_secretsmanager_secret.redis_url.arn },
     ]
 
     mountPoints = [{

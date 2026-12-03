@@ -20,6 +20,23 @@ resource "aws_iam_role_policy_attachment" "ecs_execution_managed" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
 }
 
+# The execution role (not the task role) is what pulls `secrets` values before
+# the container starts. AmazonECSTaskExecutionRolePolicy does not include
+# Secrets Manager, so grant it for this one secret only.
+data "aws_iam_policy_document" "ecs_execution_secrets" {
+  statement {
+    effect    = "Allow"
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = [aws_secretsmanager_secret.redis_url.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "ecs_execution_secrets" {
+  name   = "read-redis-url-secret"
+  role   = aws_iam_role.ecs_execution.id
+  policy = data.aws_iam_policy_document.ecs_execution_secrets.json
+}
+
 # ---- ECS Task Role (runtime permissions per service) ----
 resource "aws_iam_role" "ecs_task_server" {
   name               = "${var.project}-server-task-role"
