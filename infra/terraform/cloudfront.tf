@@ -86,6 +86,16 @@ resource "aws_cloudfront_distribution" "main" {
     origin_request_policy_id = aws_cloudfront_origin_request_policy.alb.id
   }
 
+  # Edge access logs. Without these the only request record is the ALB's, which
+  # sees CloudFront's IPs rather than the viewer's — so nothing in the system
+  # could attribute a request to a client, and anything served from cache left
+  # no trace at all.
+  logging_config {
+    bucket          = aws_s3_bucket.cf_logs.bucket_domain_name
+    prefix          = "cloudfront/"
+    include_cookies = false
+  }
+
   restrictions {
     geo_restriction { restriction_type = "none" }
   }
@@ -143,4 +153,76 @@ resource "aws_cloudfront_origin_request_policy" "alb" {
     headers         { items = ["Host", "CloudFront-Viewer-Country", "X-Forwarded-For"] }
   }
   query_strings_config { query_string_behavior = "all" }
+}
+
+# ---- S3 bucket for CloudFront access logs ----
+# Separate from the ALB log bucket: CloudFront log delivery needs ACLs, which
+# the ALB bucket disables with BucketOwnerEnforced.
+resource "aws_s3_bucket" "cf_logs" {
+  bucket        = "${var.project}-cf-logs-${data.aws_caller_identity.current.account_id}"
+  force_destroy = false
+}
+
+resource "aws_s3_bucket_public_access_block" "cf_logs" {
+  bucket = aws_s3_bucket.cf_logs.id
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+# CloudFront's log writer still grants itself access via ACL, so object
+# ownership has to stay permissive enough to accept that.
+resource "aws_s3_bucket_ownership_controls" "cf_logs" {
+  bucket = aws_s3_bucket.cf_logs.id
+
+  rule {
+    object_ownership = "BucketOwnerPreferred"
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "cf_logs" {
+  bucket = aws_s3_bucket.cf_logs.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "cf_logs" {
+  bucket = aws_s3_bucket.cf_logs.id
+
+  rule {
+    id     = "expire-logs"
+    status = "Enabled"
+
+    expiration { days = 90 }
+
+    filter { prefix = "cloudfront/" }
+  }
+}
+
+resource "aws_s3_bucket_policy" "cf_logs" {
+  bucket = aws_s3_bucket.cf_logs.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "DenyInsecureTransport"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = "s3:*"
+      Resource = [
+        aws_s3_bucket.cf_logs.arn,
+        "${aws_s3_bucket.cf_logs.arn}/*",
+      ]
+      Condition = {
+        Bool = { "aws:SecureTransport" = "false" }
+      }
+    }]
+  })
+
+  depends_on = [aws_s3_bucket_public_access_block.cf_logs]
 }
