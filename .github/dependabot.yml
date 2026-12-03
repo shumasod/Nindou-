@@ -1,0 +1,83 @@
+# Dependency and action update monitoring.
+#
+# This repository has had security fixes silently reverted by later merges, and
+# its advisory count reached 38 (4 critical) before anyone noticed — there was
+# no automated signal at all. Dependabot gives one: a PR per advisory, raised
+# against main, which is visible whether or not anyone runs `npm audit`.
+version: 2
+
+updates:
+  # ---- npm: one entry per workspace ----
+  # The root manifest carries the `overrides` block that pins patched
+  # transitive versions, so it is monitored in its own right.
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      # Security fixes should not queue behind routine version bumps.
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      dev-dependencies:
+        applies-to: version-updates
+        dependency-type: development
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: "/frontend"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: "/server"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: "/wrestling-game"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  # ---- GitHub Actions ----
+  # Every workflow step currently references a mutable tag (@v4, @v6). Keeping
+  # them current is the practical mitigation until they are pinned to commit
+  # SHAs; Dependabot also rewrites SHA pins once they are in place.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  # ---- Base images ----
+  # frontend, server and nginx all build FROM a floating tag.
+  - package-ecosystem: docker
+    directory: "/frontend"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: "/server"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: "/infra/nginx"
+    schedule:
+      interval: weekly
