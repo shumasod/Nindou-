@@ -35,6 +35,17 @@ resource "aws_cloudfront_distribution" "main" {
       name  = "X-Forwarded-Proto"
       value = "https"
     }
+
+    # Lets the ALB distinguish edge traffic from a direct hit on its own
+    # hostname. Only sent when configured; see var.origin_shared_secret.
+    dynamic "custom_header" {
+      for_each = var.origin_shared_secret == "" ? [] : [1]
+
+      content {
+        name  = "X-Origin-Verify"
+        value = var.origin_shared_secret
+      }
+    }
   }
 
   # Default cache behavior (frontend pages)

@@ -89,11 +89,27 @@ resource "aws_lb_listener" "http" {
   protocol          = "HTTP"
 
   dynamic "default_action" {
-    for_each = var.acm_certificate_arn == "" ? [1] : []
+    for_each = (var.acm_certificate_arn == "" && var.origin_shared_secret == "") ? [1] : []
 
     content {
       type             = "forward"
       target_group_arn = aws_lb_target_group.nginx.arn
+    }
+  }
+
+  # No certificate, but an origin secret is set: refuse by default and let the
+  # listener rule below admit only requests carrying the header.
+  dynamic "default_action" {
+    for_each = (var.acm_certificate_arn == "" && var.origin_shared_secret != "") ? [1] : []
+
+    content {
+      type = "fixed-response"
+
+      fixed_response {
+        content_type = "text/plain"
+        message_body = "Direct origin access is not allowed\n"
+        status_code  = "403"
+      }
     }
   }
 
@@ -124,8 +140,67 @@ resource "aws_lb_listener" "https" {
   ssl_policy        = var.alb_ssl_policy
   certificate_arn   = var.acm_certificate_arn
 
-  default_action {
+  dynamic "default_action" {
+    for_each = var.origin_shared_secret == "" ? [1] : []
+
+    content {
+      type             = "forward"
+      target_group_arn = aws_lb_target_group.nginx.arn
+    }
+  }
+
+  dynamic "default_action" {
+    for_each = var.origin_shared_secret == "" ? [] : [1]
+
+    content {
+      type = "fixed-response"
+
+      fixed_response {
+        content_type = "text/plain"
+        message_body = "Direct origin access is not allowed\n"
+        status_code  = "403"
+      }
+    }
+  }
+}
+
+# ---- Origin verification rules ----
+# Admit only traffic carrying CloudFront's shared secret. Created per listener
+# and only while a secret is configured, so the default deployment is unchanged.
+resource "aws_lb_listener_rule" "verify_http" {
+  count = (var.acm_certificate_arn == "" && var.origin_shared_secret != "") ? 1 : 0
+
+  listener_arn = aws_lb_listener.http.arn
+  priority     = 100
+
+  action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.nginx.arn
+  }
+
+  condition {
+    http_header {
+      http_header_name = "X-Origin-Verify"
+      values           = [var.origin_shared_secret]
+    }
+  }
+}
+
+resource "aws_lb_listener_rule" "verify_https" {
+  count = (var.acm_certificate_arn != "" && var.origin_shared_secret != "") ? 1 : 0
+
+  listener_arn = aws_lb_listener.https[0].arn
+  priority     = 100
+
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.nginx.arn
+  }
+
+  condition {
+    http_header {
+      http_header_name = "X-Origin-Verify"
+      values           = [var.origin_shared_secret]
+    }
   }
 }
