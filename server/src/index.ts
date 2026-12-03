@@ -109,7 +109,17 @@ app.use((req, res, next) => {
 });
 
 // ===== Database =====
-fs.mkdirSync(DB_DIR, { recursive: true });
+// 0o700: the SQLite file holds every player's save data, and mkdirSync
+// otherwise applies 0o777 masked by the process umask — commonly 0o755, which
+// leaves the directory world-readable. Only the service account needs it.
+fs.mkdirSync(DB_DIR, { recursive: true, mode: 0o700 });
+// mkdirSync ignores `mode` when the directory already exists, so tighten it
+// explicitly; a directory created by an earlier release keeps its old bits.
+try {
+  fs.chmodSync(DB_DIR, 0o700);
+} catch (err) {
+  console.warn("[db] could not tighten permissions on", DB_DIR, (err as Error).message);
+}
 const db = new Database(path.join(DB_DIR, "nindou.db"));
 db.exec(`
   CREATE TABLE IF NOT EXISTS saves (
