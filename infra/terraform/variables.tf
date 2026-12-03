@@ -133,3 +133,16 @@ variable "alb_ssl_policy" {
   type        = string
   default     = "ELBSecurityPolicy-TLS13-1-2-2021-06"
 }
+
+variable "origin_domain_name" {
+  description = <<-DESC
+    Hostname CloudFront should use when connecting to the ALB origin. Leave
+    empty to use the ALB's own *.elb.amazonaws.com name, which is only valid
+    over plain HTTP — CloudFront verifies the origin certificate against this
+    name, and an ACM certificate cannot cover an AWS-assigned ELB hostname. Set
+    it to a DNS name that resolves to the ALB and is covered by
+    acm_certificate_arn to get an encrypted CloudFront-to-origin hop.
+  DESC
+  type        = string
+  default     = ""
+}

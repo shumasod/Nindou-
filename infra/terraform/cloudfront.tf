@@ -1,3 +1,17 @@
+locals {
+  # CloudFront validates the origin certificate against the hostname it dials,
+  # so an encrypted origin hop needs a name the ACM certificate covers; the
+  # AWS-assigned ELB hostname can never be one.
+  alb_origin_domain = var.origin_domain_name == "" ? aws_lb.main.dns_name : var.origin_domain_name
+
+  # Only speak HTTPS to the origin once the ALB actually terminates TLS (i.e. a
+  # certificate is configured and aws_lb_listener.https exists). Otherwise the
+  # origin has nothing listening on 443 and every request would fail.
+  alb_origin_protocol_policy = (
+    var.acm_certificate_arn != "" && var.origin_domain_name != ""
+  ) ? "https-only" : "http-only"
+}
+
 resource "aws_cloudfront_distribution" "main" {
   enabled             = true
   is_ipv6_enabled     = true
@@ -8,12 +22,12 @@ resource "aws_cloudfront_distribution" "main" {
   # Origin: ALB
   origin {
     origin_id   = "alb"
-    domain_name = aws_lb.main.dns_name
+    domain_name = local.alb_origin_domain
 
     custom_origin_config {
       http_port              = 80
       https_port             = 443
-      origin_protocol_policy = "http-only"
+      origin_protocol_policy = local.alb_origin_protocol_policy
       origin_ssl_protocols   = ["TLSv1.2"]
     }
 
