@@ -119,8 +119,20 @@ HOST_PORT=8080 docker compose up  # ポート変更
 
 ```bash
 cd infra/terraform
-terraform init
-terraform plan -var="environment=prod"
+
+# state は S3 バックエンド必須 (init 時に指定する / ローカル state は不可)
+terraform init \
+  -backend-config="bucket=<state バケット>" \
+  -backend-config="key=prod/terraform.tfstate" \
+  -backend-config="region=ap-northeast-1" \
+  -backend-config="dynamodb_table=<ロックテーブル>" \
+  -backend-config="encrypt=true"
+
+# イメージタグは明示が必須 (latest は validation で拒否される)
+terraform plan -var="environment=prod" \
+  -var="server_image_tag=$GIT_SHA" \
+  -var="frontend_image_tag=$GIT_SHA" \
+  -var="nginx_image_tag=$GIT_SHA"
 terraform apply
 ```
 
