@@ -146,3 +146,17 @@ variable "origin_domain_name" {
   type        = string
   default     = ""
 }
+
+variable "origin_shared_secret" {
+  description = <<-DESC
+    Shared secret CloudFront attaches as X-Origin-Verify so the ALB can tell
+    edge traffic from someone dialling the load balancer's own hostname. While
+    this is empty the ALB serves every caller (today's behaviour). When set, the
+    forwarding listener answers 403 by default and only requests carrying the
+    header reach the application. Supply it from a tfvars file or
+    TF_VAR_origin_shared_secret — never commit the value.
+  DESC
+  type        = string
+  default     = ""
+  sensitive   = true
+}
