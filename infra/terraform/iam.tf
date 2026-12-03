@@ -26,12 +26,29 @@ resource "aws_iam_role" "ecs_task_server" {
   assume_role_policy = data.aws_iam_policy_document.ecs_assume_role.json
 }
 
-# Server needs EFS access
+# Server needs EFS access.
+# ClientRootAccess is deliberately absent: it lets the task act as uid 0 on the
+# file system, which defeats the access point's POSIX pinning (uid/gid 1001) and
+# the 750 permissions on /db. The container runs as appuser (uid 1001) and only
+# ever reads and writes its own SQLite files, so mount + write is sufficient.
 data "aws_iam_policy_document" "server_task" {
   statement {
-    effect    = "Allow"
-    actions   = ["elasticfilesystem:ClientMount", "elasticfilesystem:ClientWrite", "elasticfilesystem:ClientRootAccess"]
+    effect = "Allow"
+
+    actions = [
+      "elasticfilesystem:ClientMount",
+      "elasticfilesystem:ClientWrite",
+    ]
+
     resources = [aws_efs_file_system.sqlite.arn]
+
+    # Scope the grant to the access point the task definition mounts, so the
+    # role cannot be used to reach the rest of the file system.
+    condition {
+      test     = "StringEquals"
+      variable = "elasticfilesystem:AccessPointArn"
+      values   = [aws_efs_access_point.sqlite.arn]
+    }
   }
 }
 
