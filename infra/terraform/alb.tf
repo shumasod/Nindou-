@@ -7,6 +7,16 @@ resource "aws_lb" "main" {
 
   enable_deletion_protection = true
 
+  # Reject requests whose headers the ALB cannot parse instead of forwarding
+  # them. Left off, the ALB and the nginx/Node hops downstream can disagree
+  # about where one request ends, which is the basis of request-smuggling and
+  # header-injection attacks.
+  drop_invalid_header_fields = true
+
+  # Strictest of the three desync modes: anything ambiguous is dropped rather
+  # than forwarded on a best guess.
+  desync_mitigation_mode = "strictest"
+
   access_logs {
     bucket  = aws_s3_bucket.alb_logs.id
     prefix  = "alb"
