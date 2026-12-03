@@ -160,3 +160,20 @@ variable "origin_shared_secret" {
   default     = ""
   sensitive   = true
 }
+
+# ---- WAF ----
+variable "enable_waf" {
+  description = <<-DESC
+    Attach an AWS WAF web ACL to the CloudFront distribution. Off by default
+    because a web ACL and its managed rule groups are billed per month and per
+    request, so enabling it is a cost decision, not a free default.
+  DESC
+  type        = bool
+  default     = false
+}
+
+variable "waf_rate_limit" {
+  description = "Requests per 5-minute window per IP before the WAF blocks it"
+  type        = number
+  default     = 2000
+}
