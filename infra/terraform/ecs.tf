@@ -40,6 +40,12 @@ resource "aws_ecs_task_definition" "server" {
     image     = "${aws_ecr_repository.server.repository_url}:${var.server_image_tag}"
     essential = true
 
+    # Nothing in the image needs to be writable at runtime: the database lives
+    # on the EFS mount and the only other write target is /tmp, provided below
+    # as an ephemeral volume. A read-only root filesystem means a code-execution
+    # bug cannot drop a payload next to the application and have it persist.
+    readonlyRootFilesystem = true
+
     portMappings = [{ containerPort = 3001, protocol = "tcp" }]
 
     environment = [
@@ -56,11 +62,18 @@ resource "aws_ecs_task_definition" "server" {
       { name = "REDIS_URL", valueFrom = aws_secretsmanager_secret.redis_url.arn },
     ]
 
-    mountPoints = [{
-      sourceVolume  = "sqlite-data"
-      containerPath = "/data/db"
-      readOnly      = false
-    }]
+    mountPoints = [
+      {
+        sourceVolume  = "sqlite-data"
+        containerPath = "/data/db"
+        readOnly      = false
+      },
+      {
+        sourceVolume  = "server-tmp"
+        containerPath = "/tmp"
+        readOnly      = false
+      },
+    ]
 
     healthCheck = {
       command     = ["CMD-SHELL", "wget -qO- http://localhost:3001/health || exit 1"]
@@ -81,6 +94,13 @@ resource "aws_ecs_task_definition" "server" {
 
     stopTimeout = 30
   }])
+
+  # Ephemeral scratch so the root filesystem can stay read-only. On Fargate a
+  # volume with no configuration block is backed by the task's own ephemeral
+  # storage (linuxParameters.tmpfs is EC2-only and not available here).
+  volume {
+    name = "server-tmp"
+  }
 
   volume {
     name = "sqlite-data"
@@ -154,7 +174,31 @@ resource "aws_ecs_task_definition" "nginx" {
     image     = "${aws_ecr_repository.nginx.repository_url}:${var.nginx_image_tag}"
     essential = true
 
+    # nginx only writes its pid file and its proxy/body temp files, so the rest
+    # of the image can be read-only. Both paths are mounted as ephemeral
+    # volumes below; /etc/nginx stays read-only, which is the point — the
+    # routing and header policy cannot be rewritten in place.
+    readonlyRootFilesystem = true
+
     portMappings = [{ containerPort = 80, protocol = "tcp" }]
+
+    mountPoints = [
+      {
+        sourceVolume  = "nginx-run"
+        containerPath = "/var/run"
+        readOnly      = false
+      },
+      {
+        sourceVolume  = "nginx-cache"
+        containerPath = "/var/cache/nginx"
+        readOnly      = false
+      },
+      {
+        sourceVolume  = "nginx-tmp"
+        containerPath = "/tmp"
+        readOnly      = false
+      },
+    ]
 
     healthCheck = {
       command     = ["CMD-SHELL", "wget -qO- http://localhost/nginx-health || exit 1"]
@@ -175,6 +219,18 @@ resource "aws_ecs_task_definition" "nginx" {
 
     stopTimeout = 10
   }])
+
+  volume {
+    name = "nginx-run"
+  }
+
+  volume {
+    name = "nginx-cache"
+  }
+
+  volume {
+    name = "nginx-tmp"
+  }
 }
 
 # ---- Cloud Map (Service Discovery) ----
