@@ -40,6 +40,13 @@ resource "aws_elasticache_replication_group" "redis" {
   at_rest_encryption_enabled = true
   transit_encryption_enabled = true
 
+  # Redis AUTH. Transit encryption alone only stops someone reading the wire —
+  # it does not ask the client who it is, so any host that can reach port 6379
+  # could read and overwrite every cached save. Requires transit encryption,
+  # which is enabled above.
+  auth_token                 = random_password.redis_auth.result
+  auth_token_update_strategy = "ROTATE"
+
   # Daily snapshot window (JST 04:00–05:00 = UTC 19:00–20:00)
   snapshot_window          = "19:00-20:00"
   snapshot_retention_limit = 7
@@ -50,4 +57,32 @@ resource "aws_elasticache_replication_group" "redis" {
   apply_immediately = false
 
   tags = { Name = "${var.project}-redis" }
+}
+
+# ---- Auth token ----
+# Generated here rather than taken as a variable so the value never has to pass
+# through a tfvars file or a shell. ElastiCache allows printable ASCII except
+# / " @ and spaces.
+resource "random_password" "redis_auth" {
+  length           = 64
+  special          = true
+  override_special = "!&#$^<>-"
+}
+
+resource "aws_secretsmanager_secret" "redis_url" {
+  name        = "${var.project}/redis-url"
+  description = "rediss:// connection string including the Redis AUTH token"
+}
+
+# The server reads REDIS_URL as a whole, so the token is stored inside the URL.
+# That keeps it out of the task definition entirely — an env var there is
+# readable by anyone who can call ecs:DescribeTaskDefinition.
+resource "aws_secretsmanager_secret_version" "redis_url" {
+  secret_id = aws_secretsmanager_secret.redis_url.id
+
+  secret_string = format(
+    "rediss://:%s@%s:6379",
+    random_password.redis_auth.result,
+    aws_elasticache_replication_group.redis.primary_endpoint_address,
+  )
 }
