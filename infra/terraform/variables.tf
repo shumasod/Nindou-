@@ -72,21 +72,45 @@ variable "nginx_memory" {
 }
 
 variable "server_image_tag" {
-  description = "Docker image tag for the server service"
+  description = <<-DESC
+    Immutable image tag for the server service, normally the commit SHA that
+    CI built. There is no default: deploying a floating tag means the running
+    revision cannot be identified from the task definition.
+  DESC
   type        = string
-  default     = "latest"
+
+  validation {
+    condition     = !contains(["latest", "main", "master", "stable", ""], lower(var.server_image_tag))
+    error_message = "server_image_tag must be an immutable tag such as a commit SHA, not a floating tag."
+  }
 }
 
 variable "frontend_image_tag" {
-  description = "Docker image tag for the frontend service"
+  description = <<-DESC
+    Immutable image tag for the frontend service, normally the commit SHA that
+    CI built. There is no default: deploying a floating tag means the running
+    revision cannot be identified from the task definition.
+  DESC
   type        = string
-  default     = "latest"
+
+  validation {
+    condition     = !contains(["latest", "main", "master", "stable", ""], lower(var.frontend_image_tag))
+    error_message = "frontend_image_tag must be an immutable tag such as a commit SHA, not a floating tag."
+  }
 }
 
 variable "nginx_image_tag" {
-  description = "Docker image tag for the nginx service"
+  description = <<-DESC
+    Immutable image tag for the nginx service, normally the commit SHA that
+    CI built. There is no default: deploying a floating tag means the running
+    revision cannot be identified from the task definition.
+  DESC
   type        = string
-  default     = "latest"
+
+  validation {
+    condition     = !contains(["latest", "main", "master", "stable", ""], lower(var.nginx_image_tag))
+    error_message = "nginx_image_tag must be an immutable tag such as a commit SHA, not a floating tag."
+  }
 }
 
 # ---- ElastiCache ----
