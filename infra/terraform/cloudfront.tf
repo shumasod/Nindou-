@@ -96,6 +96,9 @@ resource "aws_cloudfront_distribution" "main" {
     include_cookies = false
   }
 
+  # Attached only when var.enable_waf is set; see waf.tf.
+  web_acl_id = var.enable_waf ? aws_wafv2_web_acl.cdn[0].arn : null
+
   restrictions {
     geo_restriction { restriction_type = "none" }
   }
