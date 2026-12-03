@@ -80,13 +80,50 @@ resource "aws_lb_target_group" "nginx" {
   deregistration_delay = 30
 }
 
-# ---- Listener: HTTP → redirect to HTTPS (or forward if no cert) ----
+# ---- Listener: HTTP (80) ----
+# With a certificate configured this only redirects to HTTPS. Without one it
+# keeps forwarding, so a deployment that has no certificate yet still works.
 resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.main.arn
   port              = 80
   protocol          = "HTTP"
 
-  # Forward directly; add HTTPS redirect when a certificate is configured
+  dynamic "default_action" {
+    for_each = var.acm_certificate_arn == "" ? [1] : []
+
+    content {
+      type             = "forward"
+      target_group_arn = aws_lb_target_group.nginx.arn
+    }
+  }
+
+  dynamic "default_action" {
+    for_each = var.acm_certificate_arn == "" ? [] : [1]
+
+    content {
+      type = "redirect"
+
+      redirect {
+        port        = "443"
+        protocol    = "HTTPS"
+        status_code = "HTTP_301"
+      }
+    }
+  }
+}
+
+# ---- Listener: HTTPS (443) ----
+# Created only once a certificate is supplied. ssl_policy pins a TLS 1.2 floor;
+# the ALB's own default would otherwise be chosen for us.
+resource "aws_lb_listener" "https" {
+  count = var.acm_certificate_arn == "" ? 0 : 1
+
+  load_balancer_arn = aws_lb.main.arn
+  port              = 443
+  protocol          = "HTTPS"
+  ssl_policy        = var.alb_ssl_policy
+  certificate_arn   = var.acm_certificate_arn
+
   default_action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.nginx.arn

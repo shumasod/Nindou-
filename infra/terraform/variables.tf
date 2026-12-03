@@ -115,3 +115,21 @@ variable "allowed_origin" {
   type        = string
   default     = ""
 }
+
+# ---- TLS ----
+variable "acm_certificate_arn" {
+  description = <<-DESC
+    ACM certificate ARN for the ALB's HTTPS listener, in the same region as the
+    ALB. While this is empty no HTTPS listener is created and port 80 keeps
+    forwarding, so a certificate-less deployment still comes up; once set, the
+    ALB terminates TLS on 443 and port 80 only issues a 301 redirect.
+  DESC
+  type        = string
+  default     = ""
+}
+
+variable "alb_ssl_policy" {
+  description = "Predefined ALB security policy for the HTTPS listener (TLS 1.2 floor)"
+  type        = string
+  default     = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+}
