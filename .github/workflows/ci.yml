@@ -97,6 +97,37 @@ jobs:
       - name: Build
         run: npm run build --workspace=wrestling-game
 
+  # ---- Dependency advisories ----
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Fails the build on a high or critical advisory anywhere in the tree.
+      # The repository reached 4 critical and 10 high without anyone noticing,
+      # because nothing in CI ever looked.
+      - name: Fail on high or critical advisories
+        run: npm audit --audit-level=high
+
+      # Moderate and low findings are reported but do not block, so the gate
+      # stays actionable instead of being switched off the first time an
+      # unfixable dev-only advisory appears.
+      - name: Report all advisories (informational)
+        if: always()
+        run: npm audit || true
+
   # ---- Docker build check ----
   docker:
     name: Docker build (dry-run)
